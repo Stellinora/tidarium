@@ -6,9 +6,12 @@
 
 - Flutter stable（项目固定 3.47.7；`.fvmrc` 可选）
 - JDK 17 或更高（Gradle / AGP 要求）
-- Android SDK：`platform-tools`、`platforms/android-36`、`build-tools/36.0.0`
+- Android SDK：`platform-tools`、`platforms/android-37`、`build-tools/36.0.0` 或更高
 - 可选：Android Emulator + API 36 system image
 - 可选：NDK 28.2.13676358（引入原生插件时需要）
+- 可选：Node.js 18+（运行 `tool/*.mjs` 适配器测试）
+
+> compileSdk 为 37：`android/app/build.gradle.kts` 用 `maxOf(flutter.compileSdkVersion, 37)`，因为 `receive_sharing_intent` 要求不低于 37。minSdk 沿用 Flutter 默认值（24）。
 
 ## 环境变量
 
@@ -26,10 +29,10 @@ Linux/macOS 使用对应的 `export` 写法。
 
 ```bash
 # 新版
-sdkmanager --install "platform-tools" "platforms/android-36" "build-tools/36.0.0"
+sdkmanager --install "platform-tools" "platforms/android-37" "build-tools/36.0.0"
 
 # 旧版
-sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+sdkmanager "platform-tools" "platforms;android-37" "build-tools;36.0.0"
 ```
 
 NDK 仅在引入原生插件时需要：
@@ -51,10 +54,14 @@ sdkmanager --licenses
 flutter pub get
 flutter analyze
 flutter test
+node --test tool/qiangzhi_adapter_test.mjs tool/chengfang_adapter_test.mjs \
+  tool/mtt_adapter_test.mjs tool/eams_adapter_test.mjs
 flutter build apk --debug
 ```
 
 产物：`build/app/outputs/flutter-apk/app-debug.apk`。
+
+教务适配器是内嵌在 `.dart` 里的 JS 字符串，`tool/*.mjs` 会把它切出来用 Node 跑纯逻辑测试，不需要 WebView 或设备。改动 `lib/features/timetable/import/adapters/` 下的脚本后应一并跑这组测试。
 
 ## 数据库代码生成
 
@@ -65,6 +72,19 @@ dart run build_runner build
 ```
 
 生成的 `lib/core/db/app_database.g.dart` 需要一并提交。测试使用内存 SQLite，不需要设备。
+
+## 代码格式
+
+Dart 3.13 的 `dart format` 使用新的排版风格（tall style）。仓库尚未全量对齐，直接格式化会改动约三分之一的文件，因此：
+
+- 改动某个文件后只对该文件执行 `dart format <path>`，不要整体格式化；
+- 若要整体对齐，单独提交一个只含格式变化的 PR，便于 review。
+
+## 教务适配器与规则缓存
+
+- 内置适配器：`lib/features/timetable/import/adapters/*.dart`，随包发布，不需要从远程仓库拉规则（仍要联网访问学校教务系统）。
+- 远程适配器：从 `ShiGuangSchedule/shiguang_warehouse` 的 `raw.githubusercontent.com` / `gitee.com` 两个镜像拉取，缓存在应用支持目录下的 `adapter_repo/`。
+- 缓存删除后可重新下载；目前没有哈希或签名校验，调试时请留意下载内容。
 
 ## 模拟器
 
@@ -97,3 +117,6 @@ adb shell am start \
 | licenses 未接受 | 旧版 sdkmanager 执行 `--licenses` |
 | 模拟器无法启动 | 确认主机虚拟化与 Hypervisor 加速可用 |
 | 设备未识别 | `adb kill-server` 后重新 `adb devices` |
+| 提示需要 android-37 | compileSdk 为 37，安装 `platforms;android-37`；若插件版本变化可下调 `maxOf` 里的下限 |
+| 教务导入提示下载失败 | 远程规则仓库不可达；内置适配器仍可用，或挂代理后重试（缓存位于 `adapter_repo/`） |
+| 通知不响 | 检查通知权限、精确闹钟权限与厂商电池优化/自启动设置，设置页提供三项跳转 |

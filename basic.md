@@ -1,6 +1,15 @@
 这份文档总结了关于“插件机制、JS规则引擎、AI网关接入以及其他替代插件形式”的全部架构设计讨论。
 
-> 状态：设计讨论稿。P2（Drift 持久化 + 待办）已落地；插件数据源、规则沙箱与 AI 网关仍按 P3–P6 推进。
+> 状态：设计讨论稿，保留原始讨论语境。与当前实现的对应关系以 [`docs/architecture.md`](docs/architecture.md) 为准。
+>
+> 已落地：P2（Drift 持久化 + 待办）、多课表与归属标签、教务导入、截屏导入、AI BYOK。
+> 实现方式与本文设想不同的地方：
+>
+> - **规则沙箱**：没有引入 JSONata / QuickJS / Wasm，教务规则直接以 JS 在 WebView 内执行，通过 bridge 回传结构化数据（本文「🥈 增强层」的一种变体）。
+> - **AI 网关**：只实现了云端 BYOK（OpenAI 兼容协议），没有本地 1.5B 模型，也没有 `hostApi.ai` 这类向沙箱暴露的入口；Key 始终留在宿主层。
+> - **插件热更新**：远程规则仓库可更新，但尚未做哈希/签名校验。
+>
+> 明确不做（与 architecture §2 一致）：代提交作业、自动答题。本文第四节「场景 C」仅作为风险讨论保留，不作为路线图。
 
 ---
 
@@ -82,6 +91,7 @@ hostApi.ai = {
 *   **场景 A：消灭正则地狱**。插件抓取 HTML 后，剥离纯文本，直接扔给 `hostApi.ai.auto()`，返回结构化 `StandardEvent`。
 *   **场景 B：多模态识别**。遇到验证码或图片作业，插件调用 `hostApi.ai.cloud()` 进行视觉识别。
 *   **场景 C：水课自动答题（Agent 行为）**。插件获取题目 -> 调用 `hostApi.ai.local()` 生成答案 -> 调用 `hostApi.submitAnswer()` 提交。
+    > 仅作讨论。当前版本不实现，也不在路线图内（产品边界见 [`docs/architecture.md`](docs/architecture.md) §2）。
 
 ### 3. AI 安全与资源管控（防呆熔断）
 *   **权限声明（Manifest）**：插件头部必须声明所需权限（如 `permissions: ["network", "ai:cloud", "submit:actions"]`）。未授权则拒绝调用。
