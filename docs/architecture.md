@@ -260,6 +260,9 @@ class TodoItem {
 
 关键约定：
 
+- **多张图全并行**（上限 3 张）：每张图独立走完自己的流水线；本地 OCR 每次使用独立临时文件，避免并发互踩。
+- **单段式快路径**（确认页默认开启）：视觉模型一次返回 `{"items": [...]}`，直接转草稿，省掉「OCR + 抽取」的一次往返；模型没按 JSON 返回时，本次运行内自动退回两段式，不会每张图都白花一次调用。
+- **图片预处理在后台 isolate**：解码、缩放、转 JPEG 都不占用主 isolate，多张图能真正用满多核。
 - **草稿不直接落库**，必须用户在确认页勾选。
 - 去重键 = 归一化标题 + 分钟级时间；与已有待办同分钟只计 `conflicts`，不阻断。
 - 没有时间的草稿默认跳过（`skippedNoTime`），用户显式选择「按今天 23:59 写入」才补齐。
@@ -272,7 +275,7 @@ class TodoItem {
 - 预设：OpenAI、DeepSeek、智谱 GLM（`/models` 支持不完整，模型名手填）、自定义（vLLM / Ollama / OneAPI）。
 - 模型分三类，可分别填写：`textModel`（抽取）、`fastModel`（优先用于抽取）、`visionModel`（读图）。
 - 配置落 `ai_settings.json`（非敏感）；Key 只进 `flutter_secure_storage`，界面回显 `••••尾号`。
-- 配额 `AiQuota`：单次运行 20 次、每分钟 5 次。
+- 配额 `AiQuota`：单次运行 20 次、每分钟 5 次；导入页按批量放宽到每分钟 `max(20, 图片数 × 4)`，避免并行时被自身配额拦下。
 - 能力检测 `AiProbes`：连通性（`ping`，`max_tokens: 1`）、OCR（走本地 MLKit 或多模态模型）、视觉（样例图）。
 - 视觉请求的兼容处理：先用 `data:` URL，被 400 拒绝或返回空内容时换裸 base64 重试一次；`finish_reason` 会写进错误信息便于排查。
 - **注意**：`OcrMode`（`visionModel` / `external` / `auto`）与 `externalOcrUrl` 已进配置与界面，但导入流水线尚未消费——实际判断只有「配置了视觉模型就走视觉，否则走本地 MLKit」。独立 OCR 服务与自动回退待实现。

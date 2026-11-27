@@ -1,4 +1,4 @@
-﻿import 'dart:typed_data';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tidarium/core/ai/ai_gateway.dart';
@@ -286,6 +286,110 @@ void main() {
       );
 
       expect(result.error, 'Key 无效或无权限');
+      expect(client.textCalls, 0);
+    });
+  });
+
+  group('ImportPipeline 单段式', () {
+    test('视觉一次返回 JSON 时只调用一次', () async {
+      final client = _FakeClient(
+        visionText:
+            '{"items":[{"title":"交报告","type":"course",'
+            '"dueAt":"2026-11-20T23:59:00","confidence":0.9}]}',
+      );
+      final parser = ImportParser(client: client);
+      final pipeline = ImportPipeline(
+        client: client,
+        parser: parser,
+        singlePass: true,
+      );
+
+      final result = await pipeline.parseImage(
+        intake: _image(),
+        settings: _settings,
+        apiKey: 'k',
+        now: DateTime(2026, 11, 10),
+      );
+
+      expect(result.isSuccess, isTrue);
+      expect(result.drafts.single.title, '交报告');
+      expect(result.drafts.single.kind, OwnerKind.course);
+      expect(client.visionCalls, 1);
+      expect(client.textCalls, 0);
+    });
+
+    test('视觉没返回 JSON 时退回两段式', () async {
+      final client = _FakeClient(
+        visionText: '11月20日前提交英语计划书',
+        textJson: {
+          'items': [
+            {'title': '提交英语计划书', 'dueAt': '2026-11-20T23:59:00'},
+          ],
+        },
+      );
+      final parser = ImportParser(client: client);
+      final pipeline = ImportPipeline(
+        client: client,
+        parser: parser,
+        singlePass: true,
+      );
+
+      final result = await pipeline.parseImage(
+        intake: _image(),
+        settings: _settings,
+        apiKey: 'k',
+        now: DateTime(2026, 11, 10),
+      );
+
+      expect(result.drafts.single.title, '提交英语计划书');
+      // 单段一次 + 退回后的 OCR 一次
+      expect(client.visionCalls, 2);
+      expect(client.textCalls, 1);
+    });
+
+    test('同一张图第二次命中缓存，不再调用模型', () async {
+      final client = _FakeClient(
+        visionText: '{"items":[{"title":"交报告","dueAt":null}]}',
+      );
+      final parser = ImportParser(client: client);
+      final pipeline = ImportPipeline(
+        client: client,
+        parser: parser,
+        singlePass: true,
+      );
+
+      await pipeline.parseImage(
+        intake: _image(),
+        settings: _settings,
+        apiKey: 'k',
+      );
+      final second = await pipeline.parseImage(
+        intake: _image(),
+        settings: _settings,
+        apiKey: 'k',
+      );
+
+      expect(second.drafts.single.title, '交报告');
+      expect(client.visionCalls, 1);
+    });
+
+    test('视觉调用失败时不重复再试一遍 OCR', () async {
+      final client = _FakeClient(visionError: 'Key 无效或无权限');
+      final parser = ImportParser(client: client);
+      final pipeline = ImportPipeline(
+        client: client,
+        parser: parser,
+        singlePass: true,
+      );
+
+      final result = await pipeline.parseImage(
+        intake: _image(),
+        settings: _settings,
+        apiKey: 'bad',
+      );
+
+      expect(result.error, 'Key 无效或无权限');
+      expect(client.visionCalls, 1);
       expect(client.textCalls, 0);
     });
   });

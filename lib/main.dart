@@ -1,4 +1,6 @@
-﻿import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
@@ -6,8 +8,7 @@ import 'core/db/app_database.dart';
 import 'core/db/drift_event_store.dart';
 import 'core/db/event_store.dart';
 import 'features/home/home_providers.dart';
-import 'features/import/import_confirm_page.dart';
-import 'features/intake/image_intake.dart';
+import 'features/intake/intake_router.dart';
 import 'features/intake/share_intake_service.dart';
 import 'features/owners/data/drift_owner_store.dart';
 import 'features/owners/data/owner_store.dart';
@@ -80,30 +81,14 @@ Future<void> main() async {
   }
 
   final navigatorKey = GlobalKey<NavigatorState>();
-  final intakeService = ShareIntakeService();
-  var intakePageVisible = false;
+  final intakeRouter = IntakeRouter(
+    navigatorKey: navigatorKey,
+    source: ShareIntakeService(),
+  )..start();
 
-  void showIntake(IntakeBatch batch) {
-    if (batch.isEmpty) return;
-    if (intakePageVisible) return;
-    final navigator = navigatorKey.currentState;
-    if (navigator == null) return;
-
-    intakePageVisible = true;
-    navigator
-        .push(
-          MaterialPageRoute<void>(
-            builder: (_) => ImportConfirmPage(images: batch.items),
-          ),
-        )
-        .whenComplete(() => intakePageVisible = false);
-  }
-
-  intakeService.stream.listen(showIntake);
-  intakeService.start();
-
-  WidgetsBinding.instance.addPostFrameCallback((_) async {
-    await intakeService.readInitial();
+  // 冷启动被分享拉起时，图片在首帧之后才读得到。
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(intakeRouter.readInitial());
   });
 
   runApp(

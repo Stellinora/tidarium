@@ -11,6 +11,9 @@ class LocalOcrEngine {
 
   static bool get isSupported => Platform.isAndroid || Platform.isIOS;
 
+  /// 多张图并发识别时每次调用都要用独立文件，否则后一张会覆盖前一张。
+  static int _tempSeed = 0;
+
   Future<String?> recognize(Uint8List bytes) async {
     if (!isSupported || bytes.isEmpty) return null;
 
@@ -18,7 +21,10 @@ class LocalOcrEngine {
     TextRecognizer? recognizer;
     try {
       final dir = await getTemporaryDirectory();
-      temp = File('${dir.path}${Platform.pathSeparator}ocr_local.jpg');
+      _tempSeed += 1;
+      final name =
+          'ocr_local_${DateTime.now().microsecondsSinceEpoch}_$_tempSeed.jpg';
+      temp = File('${dir.path}${Platform.pathSeparator}$name');
       await temp.writeAsBytes(bytes, flush: false);
 
       recognizer = TextRecognizer(script: TextRecognitionScript.chinese);

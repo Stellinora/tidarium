@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
@@ -35,6 +36,24 @@ class ImagePrep {
       return Uint8List.fromList(img.encodeJpg(image, quality: quality));
     } catch (_) {
       return null;
+    }
+  }
+
+  /// 与 [shrink] 相同，但放到后台 isolate 执行：解码与重编码是纯 CPU 活，
+  /// 留在主 isolate 会卡住首帧与滚动。多张图并发时也能真正用满多核。
+  static Future<Uint8List?> shrinkAsync(
+    Uint8List bytes, {
+    int maxEdge = defaultMaxEdge,
+    int quality = defaultQuality,
+  }) async {
+    if (bytes.isEmpty) return null;
+    try {
+      return await Isolate.run(
+        () => shrink(bytes, maxEdge: maxEdge, quality: quality),
+      );
+    } catch (_) {
+      // isolate 不可用（例如测试/受限环境）时退回同步实现。
+      return shrink(bytes, maxEdge: maxEdge, quality: quality);
     }
   }
 

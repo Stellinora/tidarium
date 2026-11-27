@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:math' as math;
 
@@ -91,9 +91,24 @@ class _ImportConfirmPageState extends ConsumerState<ImportConfirmPage> {
       _stage = '读取配置…';
     });
 
-    final settings = await _settingsRepo.load();
-    if (!settings.isReadyForVision && !LocalOcrEngine.isSupported) {
+    try {
+      await _runInner();
+    } catch (error, stackTrace) {
+      // 任何一步抛错都不能让页面永远卡在「识别中」。
+      debugPrint('import: parse failed: $error\n$stackTrace');
+      _ticker?.cancel();
       if (!mounted) return;
+      setState(() {
+        _parsing = false;
+        _error = '识别失败：$error';
+      });
+    }
+  }
+
+  Future<void> _runInner() async {
+    final settings = await _settingsRepo.load();
+    if (!mounted) return;
+    if (!settings.isReadyForVision && !LocalOcrEngine.isSupported) {
       setState(() {
         _parsing = false;
         _notConfigured = true;
@@ -101,9 +116,12 @@ class _ImportConfirmPageState extends ConsumerState<ImportConfirmPage> {
       return;
     }
 
-    final apiKey = await _settingsRepo.readApiKey();
+    // Key 与归属互不依赖，并发读取，省掉一串串行等待。
+    final keyFuture = _settingsRepo.readApiKey();
     final profileId = ref.read(timetableLibraryProvider).activeId;
-    final owners = await ref.read(ownerStoreProvider).all(profileId);
+    final ownersFuture = ref.read(ownerStoreProvider).all(profileId);
+    final apiKey = await keyFuture;
+    final owners = await ownersFuture;
     if (!mounted) return;
 
     _ownerById
@@ -111,10 +129,20 @@ class _ImportConfirmPageState extends ConsumerState<ImportConfirmPage> {
       ..addEntries(owners.map((owner) => MapEntry(owner.id, owner)));
     _owners = owners;
 
-    final quota = AiQuota();
+    // 一次导入的调用次数天然有上限（图片数 × 2），按批量放宽每分钟限额，
+    // 否则三张图并发时后面的调用会被配额误拦。
+    final quota = AiQuota(
+      maxCallsPerRun: 20,
+      maxCallsPerMinute: math.max(20, widget.images.length * 4),
+    );
     final client = OpenAiCompatLlmClient();
     final parser = ImportParser(client: client, quota: quota);
-    final pipeline = ImportPipeline(client: client, parser: parser, quota: quota);
+    final pipeline = ImportPipeline(
+      client: client,
+      parser: parser,
+      quota: quota,
+      singlePass: true,
+    );
 
     final profileName = ref.read(timetableProvider).config.name;
     _startedAt = DateTime.now();
@@ -126,10 +154,9 @@ class _ImportConfirmPageState extends ConsumerState<ImportConfirmPage> {
       });
     });
 
-    final results = await _runLimited(
-      widget.images,
-      2,
-      (image) async {
+    // 全并行：最多 3 张图，逐张串行只会白白叠加往返时间。
+    final results = await Future.wait(
+      widget.images.map((image) async {
         final result = await pipeline.parseImage(
           intake: image,
           settings: settings,
@@ -140,11 +167,13 @@ class _ImportConfirmPageState extends ConsumerState<ImportConfirmPage> {
         if (mounted) {
           setState(() {
             _done += 1;
-            _stage = _done >= widget.images.length ? '整理完成' : '识别中 $_done/${widget.images.length}';
+            _stage = _done >= widget.images.length
+                ? '整理完成'
+                : '识别中 $_done/${widget.images.length}';
           });
         }
         return result;
-      },
+      }),
     );
 
     _ticker?.cancel();
@@ -166,29 +195,6 @@ class _ImportConfirmPageState extends ConsumerState<ImportConfirmPage> {
       _selected.clear();
       _error = errors.isEmpty ? null : errors.first;
     });
-  }
-
-  Future<List<ParseResult>> _runLimited(
-    List<ImageIntake> items,
-    int limit,
-    Future<ParseResult> Function(ImageIntake) task,
-  ) async {
-    final results = List<ParseResult?>.filled(items.length, null);
-    var next = 0;
-
-    Future<void> worker() async {
-      while (true) {
-        final index = next;
-        next += 1;
-        if (index >= items.length) return;
-        results[index] = await task(items[index]);
-      }
-    }
-
-    await Future.wait(
-      List.generate(math.min(limit, items.length), (_) => worker()),
-    );
-    return results.whereType<ParseResult>().toList(growable: false);
   }
 
   Future<void> _commit() async {

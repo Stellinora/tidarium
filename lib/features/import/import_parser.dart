@@ -1,4 +1,4 @@
-﻿import '../../core/ai/ai_gateway.dart';
+import '../../core/ai/ai_gateway.dart';
 import '../../core/ai/ai_settings.dart';
 import '../../core/ai/llm_client.dart';
 import '../owners/model/owner.dart';
@@ -70,7 +70,7 @@ class ImportParser {
         },
       );
       return ParseResult(
-        drafts: _toDrafts(json, owners),
+        drafts: toDrafts(json, owners: owners),
         elapsed: DateTime.now().difference(started),
       );
     } on LlmException catch (error) {
@@ -80,7 +80,12 @@ class ImportParser {
     }
   }
 
-  List<ImportDraft> _toDrafts(Map<String, Object?> json, List<Owner> owners) {
+  /// 把模型返回的 `{"items":[...]}` 转成草稿。
+  /// 抽成公开方法，单段式视觉识别拿到 JSON 后直接复用同一套校验。
+  List<ImportDraft> toDrafts(
+    Map<String, Object?> json, {
+    List<Owner> owners = const [],
+  }) {
     final rawItems = json['items'];
     if (rawItems is! List) return const [];
 

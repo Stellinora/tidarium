@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -149,7 +149,11 @@ class OpenAiCompatLlmClient implements LlmClient {
         'messages': messages,
         'temperature': 0.1,
         if (jsonMode) 'response_format': {'type': 'json_object'},
-        if (isVision) 'max_tokens': 2048,
+        // 给生成量设上限：不设时模型可能长篇解释，白白拉长等待时间。
+        if (isVision)
+          'max_tokens': 2048
+        else if (jsonMode)
+          'max_tokens': 1536,
       },
     );
 
@@ -233,26 +237,33 @@ class OpenAiCompatLlmClient implements LlmClient {
   }
 
   Map<String, Object?> _decodeJsonObject(String raw) {
-    var text = raw.trim();
-    if (text.startsWith('```')) {
-      text = text.replaceFirst(RegExp(r'^```[a-zA-Z]*\s*'), '');
-      text = text.replaceFirst(RegExp(r'\s*```$'), '');
-    }
-    final start = text.indexOf('{');
-    final end = text.lastIndexOf('}');
-    if (start < 0 || end <= start) {
-      throw LlmException('模型没有返回 JSON');
-    }
-    final candidate = text.substring(start, end + 1);
-    try {
-      final decoded = jsonDecode(candidate);
-      if (decoded is Map<String, Object?>) return decoded;
-      if (decoded is Map) return decoded.cast<String, Object?>();
-      throw LlmException('模型返回的 JSON 不是对象');
-    } on FormatException {
-      throw LlmException('模型返回的 JSON 无法解析');
-    }
+    final decoded = tryDecodeJsonObject(raw);
+    if (decoded == null) throw LlmException('模型没有返回 JSON');
+    return decoded;
   }
+}
+
+/// 从模型输出里尽力取出 JSON 对象：兼容 ```json 围栏与前后夹带的解释文字。
+/// 取不到时返回 null，调用方据此决定是否回退到其它识别方式。
+Map<String, Object?>? tryDecodeJsonObject(String raw) {
+  var text = raw.trim();
+  if (text.isEmpty) return null;
+  if (text.startsWith('```')) {
+    text = text.replaceFirst(RegExp(r'^```[a-zA-Z]*\s*'), '');
+    text = text.replaceFirst(RegExp(r'\s*```$'), '');
+  }
+  final start = text.indexOf('{');
+  final end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+
+  try {
+    final decoded = jsonDecode(text.substring(start, end + 1));
+    if (decoded is Map<String, Object?>) return decoded;
+    if (decoded is Map) return decoded.cast<String, Object?>();
+  } on FormatException {
+    return null;
+  }
+  return null;
 }
 /// 从 chat/completions 响应里取正文。
 /// 不同厂商把正文放在 content / reasoning_content / text 等不同位置，这里统一兜住。

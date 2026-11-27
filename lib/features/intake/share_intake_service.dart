@@ -7,11 +7,20 @@ import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import 'image_intake.dart';
 
+/// 分享来源的抽象：便于在测试里替换真实插件。
+abstract interface class IntakeSource {
+  Stream<IntakeBatch> get stream;
+
+  void start();
+
+  Future<IntakeBatch?> readInitial();
+}
+
 /// 接收系统分享进来的图片。
 ///
 /// 只处理图片类型；不申请存储权限，分享进来的 content URI 由插件转成本地文件路径。
 /// 处理完必须 reset，否则同一个 intent 会重复投递。
-class ShareIntakeService {
+class ShareIntakeService implements IntakeSource {
   ShareIntakeService();
 
   static const int maxImages = 3;
@@ -23,9 +32,11 @@ class ShareIntakeService {
   StreamSubscription<List<SharedMediaFile>>? _subscription;
   bool _started = false;
 
+  @override
   Stream<IntakeBatch> get stream => _controller.stream;
 
   /// 监听 App 存活期间收到的分享。
+  @override
   void start() {
     if (_started) return;
     _started = true;
@@ -40,6 +51,7 @@ class ShareIntakeService {
   }
 
   /// 处理 App 被分享拉起（冷启动）时携带的图片。
+  @override
   Future<IntakeBatch?> readInitial() async {
     try {
       final files = await ReceiveSharingIntent.instance.getInitialMedia();
