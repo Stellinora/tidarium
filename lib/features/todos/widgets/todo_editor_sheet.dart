@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../owners/agenda_category_controller.dart';
+import '../../owners/category_editor_dialog.dart';
 import '../../owners/model/owner.dart';
 import '../../owners/owner_providers.dart';
 import '../../tags/model/tag.dart';
@@ -164,6 +166,32 @@ class _TodoEditorSheetState extends ConsumerState<_TodoEditorSheet> {
     });
   }
 
+  Future<void> _createCategory() async {
+    final draft = await showCategoryEditorDialog(context, title: '新建分类');
+    if (draft == null || !mounted) return;
+
+    try {
+      final owner = await ref
+          .read(agendaCategoryControllerProvider)
+          .create(
+            profileId: _profileId,
+            name: draft.name,
+            colorIndex: draft.colorIndex,
+          );
+      final owners = await ref.read(ownerStoreProvider).all(_profileId);
+      if (!mounted) return;
+      setState(() {
+        _owners = owners;
+        _ownerId = owner.id;
+      });
+    } on AgendaCategoryError catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
   Future<void> _save() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
@@ -251,7 +279,7 @@ class _TodoEditorSheetState extends ConsumerState<_TodoEditorSheet> {
               DropdownButtonFormField<String>(
                 initialValue: _ownerId.isEmpty ? null : _ownerId,
                 decoration: const InputDecoration(
-                  labelText: '归属',
+                  labelText: '分类',
                   border: OutlineInputBorder(),
                   isDense: true,
                 ),
@@ -260,7 +288,7 @@ class _TodoEditorSheetState extends ConsumerState<_TodoEditorSheet> {
                     DropdownMenuItem(
                       value: owner.id,
                       child: Text(
-                        '${owner.name} · ${owner.kind.label}',
+                        ownerLabel(owner),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -269,6 +297,14 @@ class _TodoEditorSheetState extends ConsumerState<_TodoEditorSheet> {
                   if (value == null) return;
                   setState(() => _ownerId = value);
                 },
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ActionChip(
+                  avatar: const Icon(Icons.add, size: 16),
+                  label: const Text('新建分类'),
+                  onPressed: _createCategory,
+                ),
               ),
               const SizedBox(height: 12),
               Align(

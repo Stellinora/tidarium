@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../model/todo_item.dart';
@@ -12,6 +12,7 @@ class TodoSection extends StatefulWidget {
     required this.onEdit,
     required this.onDelete,
     this.showOverdue = false,
+    this.accent,
   });
 
   final String title;
@@ -20,6 +21,9 @@ class TodoSection extends StatefulWidget {
   final ValueChanged<TodoItem> onEdit;
   final ValueChanged<TodoItem> onDelete;
   final bool showOverdue;
+
+  /// 分类颜色，用于标题前的小圆点。
+  final Color? accent;
 
   @override
   State<TodoSection> createState() => _TodoSectionState();
@@ -54,11 +58,26 @@ class _TodoSectionState extends State<TodoSection> {
           padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
           child: Row(
             children: [
-              Text(
-                widget.title,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w700,
+              if (widget.accent != null) ...[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: widget.accent,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  widget.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const Spacer(),

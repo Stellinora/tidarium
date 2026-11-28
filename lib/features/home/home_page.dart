@@ -1,8 +1,11 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/model/standard_event.dart';
+import '../owners/agenda_categories_page.dart';
+import '../owners/model/owner.dart';
+import '../owners/owner_providers.dart';
 import '../settings/settings_page.dart';
 import '../timetable/course_palette.dart';
 import '../timetable/model/course.dart';
@@ -12,6 +15,7 @@ import '../timetable/timetable_time.dart';
 import '../timetable/widgets/course_detail_sheet.dart';
 import '../timetable/widgets/course_editor_sheet.dart';
 import '../todos/model/todo_item.dart';
+import '../todos/todo_grouping.dart';
 import '../todos/todo_providers.dart';
 import '../todos/widgets/todo_editor_sheet.dart';
 import '../todos/widgets/todo_section.dart';
@@ -32,11 +36,24 @@ class _HomePageState extends ConsumerState<HomePage> {
     final config = ref.watch(timetableProvider).config;
     final todos = ref.watch(todosProvider).value ?? const <TodoItem>[];
     final activeCourses = ref.watch(timetableProvider).courses;
+    final profileId = ref.watch(timetableLibraryProvider).activeId;
+    final owners =
+        ref.watch(ownersProvider(profileId)).value ?? const <Owner>[];
+    final groups = groupTodosByOwner(todos: todos, owners: owners);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('今日日程'),
         actions: [
+          IconButton(
+            tooltip: '日程分类',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const AgendaCategoriesPage(),
+              ),
+            ),
+            icon: const Icon(Icons.category_outlined),
+          ),
           IconButton(
             tooltip: '添加待办',
             onPressed: _addTodo,
@@ -66,6 +83,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             tomorrow.value,
             config,
             todos,
+            groups,
           ),
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stackTrace) => Center(child: Text('读取日程失败：$error')),
@@ -80,6 +98,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     DayCourses? tomorrow,
     TimetableConfig config,
     List<TodoItem> todos,
+    List<TodoGroup> groups,
   ) {
     final theme = Theme.of(context);
     final todayCourses = agenda.items
@@ -163,14 +182,28 @@ class _HomePageState extends ConsumerState<HomePage> {
               ),
             ),
         const SizedBox(height: 4),
-        TodoSection(
-          title: '待办事项',
-          todos: todos,
-          showOverdue: true,
-          onToggle: _toggleTodo,
-          onEdit: _editTodo,
-          onDelete: _deleteTodo,
-        ),
+        if (shouldGroupTodos(groups))
+          for (final group in groups)
+            TodoSection(
+              title: group.title,
+              todos: group.todos,
+              showOverdue: true,
+              accent: group.colorIndex == null
+                  ? null
+                  : courseColor(group.colorIndex!, theme.brightness),
+              onToggle: _toggleTodo,
+              onEdit: _editTodo,
+              onDelete: _deleteTodo,
+            )
+        else
+          TodoSection(
+            title: '待办事项',
+            todos: todos,
+            showOverdue: true,
+            onToggle: _toggleTodo,
+            onEdit: _editTodo,
+            onDelete: _deleteTodo,
+          ),
       ],
     );
   }

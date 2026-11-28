@@ -176,7 +176,8 @@ class TodoItem {
 
 ### 6.4 归属与标签
 
-- `OwnerKind`：`course` / `onlineCourse` / `studentUnion` / `club` / `personal` / `other`。
+- `OwnerKind`：`course` / `onlineCourse` / `studentUnion` / `club` / `personal` / `other` / `custom`。
+- **日程分类就是归属**：一个待办只属于一个归属，日程页按归属分区，所以「用户自建分类」不需要新表，存成 `kind = custom` 的归属即可（名称 + 颜色）。
 - 网课归属必须带 `OnlinePlatform`（学习通、MOOC、智慧树、学堂在线、其他），其他类型必须为空——由 `validateOwnerPlatform` 强制。
 - 每个课表有且只有一个默认归属（`isDefault`，SQLite 部分唯一索引保证）。
 - `OwnerRef` 目前只用于 `course`，把课程与其归属绑定。
@@ -197,6 +198,10 @@ class TodoItem {
 
 - 首页：今日课程 / 明日课程 / 待办事项（逾期置顶，其次按 DDL，已完成沉底）。
 - 排序规则见 `todo_filters.dart`：未完成优先 → 逾期优先 → `dueAt` 升序 → `createdAt` 升序。
+- **按分类分区**：`groupTodosByOwner` 把待办按 `ownerId` 分组，分组顺序沿用归属排序（默认组在前，其余按名称）；归属缺失或已归档的待办落到末尾的「未分类」；没有待办的分组不显示。
+- 只有一个分区时保持平铺（标题仍是「待办事项」），避免多出一个无意义的标题。
+- 分类在「日程分类」页新建（名称 + 颜色），也可以在待办编辑器里就地新建；删除分类时其待办迁回默认分组。
+- 默认分组（`isDefault`）不可改名、不可删除。
 
 ## 9. 教务导入
 

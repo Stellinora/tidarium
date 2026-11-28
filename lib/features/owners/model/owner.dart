@@ -1,11 +1,15 @@
-﻿/// 归属的大类。一个任务只属于一个归属，归属按课表 profile 隔离。
+/// 归属的大类。一个任务只属于一个归属，归属按课表 profile 隔离。
+///
+/// 用户自建的日程分类也用归属表示（[OwnerKind.custom]），
+/// 这样日程分组、导入识别和待办编辑共用同一套数据。
 enum OwnerKind {
   course,
   onlineCourse,
   studentUnion,
   club,
   personal,
-  other;
+  other,
+  custom;
 
   String get label {
     return switch (this) {
@@ -15,6 +19,7 @@ enum OwnerKind {
       OwnerKind.club => '社团',
       OwnerKind.personal => '自有任务',
       OwnerKind.other => '其他',
+      OwnerKind.custom => '自建',
     };
   }
 
@@ -212,5 +217,13 @@ void validateOwnerPlatform(OwnerKind kind, OnlinePlatform? platform) {
   if (kind != OwnerKind.onlineCourse && platform != null) {
     throw OwnerValidationError('只有网课归属可以设置平台');
   }
+}
+
+/// 归属/分类在界面上的显示文案。
+/// 名字与类别同名时不重复，避免出现「自有任务 · 自有任务」。
+String ownerLabel(Owner owner) {
+  final kindLabel = owner.kind.label;
+  if (owner.name == kindLabel) return owner.name;
+  return '${owner.name} · $kindLabel';
 }
 

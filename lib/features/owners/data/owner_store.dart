@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import '../model/owner.dart';
 
@@ -170,6 +170,26 @@ Owner buildDefaultOwner(String profileId, {DateTime? now}) {
     name: '自有任务',
     origin: OwnerOrigin.seed,
     isDefault: true,
+    createdAt: moment,
+    updatedAt: moment,
+  );
+}
+
+/// 用户自建的日程分类。
+Owner buildCategoryOwner({
+  required String profileId,
+  required String name,
+  int? colorIndex,
+  DateTime? now,
+}) {
+  final moment = now ?? DateTime.now();
+  return Owner(
+    id: newOwnerId(),
+    profileId: profileId,
+    kind: OwnerKind.custom,
+    name: name,
+    colorIndex: colorIndex,
+    origin: OwnerOrigin.manual,
     createdAt: moment,
     updatedAt: moment,
   );
