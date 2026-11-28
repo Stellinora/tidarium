@@ -290,8 +290,11 @@ void main() {
     });
   });
 
-  group('ImportPipeline 单段式', () {
-    test('视觉一次返回 JSON 时只调用一次', () async {
+  group('ImportPipeline 双路并行', () {
+    // 测试跑在 Windows 上，LocalOcrEngine 不可用，OCR 那一路会走云端，
+    // 所以这里能观察到「识图 + 云端 OCR」两次视觉调用；真机上 OCR 走 MLKit，
+    // 不产生云端调用。
+    test('识图返回 JSON 时优先采用，不做文本抽取', () async {
       final client = _FakeClient(
         visionText:
             '{"items":[{"title":"交报告","type":"course",'
@@ -301,7 +304,7 @@ void main() {
       final pipeline = ImportPipeline(
         client: client,
         parser: parser,
-        singlePass: true,
+        parallelOcr: true,
       );
 
       final result = await pipeline.parseImage(
@@ -314,11 +317,11 @@ void main() {
       expect(result.isSuccess, isTrue);
       expect(result.drafts.single.title, '交报告');
       expect(result.drafts.single.kind, OwnerKind.course);
-      expect(client.visionCalls, 1);
+      expect(client.visionCalls, 2);
       expect(client.textCalls, 0);
     });
 
-    test('视觉没返回 JSON 时退回两段式', () async {
+    test('识图没返回 JSON 时用 OCR 文本兜底', () async {
       final client = _FakeClient(
         visionText: '11月20日前提交英语计划书',
         textJson: {
@@ -331,7 +334,7 @@ void main() {
       final pipeline = ImportPipeline(
         client: client,
         parser: parser,
-        singlePass: true,
+        parallelOcr: true,
       );
 
       final result = await pipeline.parseImage(
@@ -342,7 +345,6 @@ void main() {
       );
 
       expect(result.drafts.single.title, '提交英语计划书');
-      // 单段一次 + 退回后的 OCR 一次
       expect(client.visionCalls, 2);
       expect(client.textCalls, 1);
     });
@@ -355,7 +357,7 @@ void main() {
       final pipeline = ImportPipeline(
         client: client,
         parser: parser,
-        singlePass: true,
+        parallelOcr: true,
       );
 
       await pipeline.parseImage(
@@ -370,16 +372,17 @@ void main() {
       );
 
       expect(second.drafts.single.title, '交报告');
-      expect(client.visionCalls, 1);
+      expect(client.visionCalls, 2);
+      expect(client.textCalls, 0);
     });
 
-    test('视觉调用失败时不重复再试一遍 OCR', () async {
+    test('两路都失败时返回识图的错误', () async {
       final client = _FakeClient(visionError: 'Key 无效或无权限');
       final parser = ImportParser(client: client);
       final pipeline = ImportPipeline(
         client: client,
         parser: parser,
-        singlePass: true,
+        parallelOcr: true,
       );
 
       final result = await pipeline.parseImage(
@@ -389,8 +392,31 @@ void main() {
       );
 
       expect(result.error, 'Key 无效或无权限');
-      expect(client.visionCalls, 1);
+      expect(client.visionCalls, 2);
       expect(client.textCalls, 0);
+    });
+
+    test('识图没返回 JSON 且文本模型异常时返回可读错误', () async {
+      final client = _FakeClient(
+        visionText: '11月20日前提交英语计划书',
+        textError: '请求失败',
+      );
+      final parser = ImportParser(client: client);
+      final pipeline = ImportPipeline(
+        client: client,
+        parser: parser,
+        parallelOcr: true,
+      );
+
+      final result = await pipeline.parseImage(
+        intake: _image(),
+        settings: _settings,
+        apiKey: 'k',
+      );
+
+      expect(result.isSuccess, isFalse);
+      expect(result.error, '请求失败');
+      expect(client.textCalls, 1);
     });
   });
 }

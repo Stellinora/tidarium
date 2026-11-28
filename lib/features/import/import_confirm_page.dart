@@ -141,7 +141,7 @@ class _ImportConfirmPageState extends ConsumerState<ImportConfirmPage> {
       client: client,
       parser: parser,
       quota: quota,
-      singlePass: true,
+      parallelOcr: true,
     );
 
     final profileName = ref.read(timetableProvider).config.name;
