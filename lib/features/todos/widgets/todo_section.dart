@@ -12,6 +12,7 @@ class TodoSection extends StatefulWidget {
     required this.onEdit,
     required this.onDelete,
     this.showOverdue = false,
+    this.accent,
   });
 
   final String title;
@@ -20,6 +21,9 @@ class TodoSection extends StatefulWidget {
   final ValueChanged<TodoItem> onEdit;
   final ValueChanged<TodoItem> onDelete;
   final bool showOverdue;
+
+  /// 分类颜色，用于标题前的小圆点。
+  final Color? accent;
 
   @override
   State<TodoSection> createState() => _TodoSectionState();
@@ -31,8 +35,21 @@ class _TodoSectionState extends State<TodoSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final active = widget.todos.where((todo) => !todo.completed).toList();
-    final completed = widget.todos.where((todo) => todo.completed).toList();
+    final now = DateTime.now();
+    final active = widget.todos
+        .where((todo) => !todo.completed)
+        .toList(growable: false)
+      ..sort((a, b) {
+        final aOverdue = a.isOverdueAt(now);
+        final bOverdue = b.isOverdueAt(now);
+        if (aOverdue != bOverdue) return aOverdue ? -1 : 1;
+        final byDue = a.dueAt.compareTo(b.dueAt);
+        if (byDue != 0) return byDue;
+        return a.createdAt.compareTo(b.createdAt);
+      });
+    final completed = widget.todos
+        .where((todo) => todo.completed)
+        .toList(growable: false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -41,11 +58,26 @@ class _TodoSectionState extends State<TodoSection> {
           padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
           child: Row(
             children: [
-              Text(
-                widget.title,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w700,
+              if (widget.accent != null) ...[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: widget.accent,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  widget.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const Spacer(),
@@ -126,16 +158,45 @@ class _TodoTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final overdue = showOverdue && todo.isOverdueAt(DateTime.now());
+    final now = DateTime.now();
+    final overdue = !todo.completed && showOverdue && todo.isOverdueAt(now);
+    final remaining = todo.dueAt.difference(now);
+    final soon = !todo.completed &&
+        !overdue &&
+        remaining > Duration.zero &&
+        remaining <= const Duration(hours: 24);
+
+    final barColor = todo.completed
+        ? theme.colorScheme.outlineVariant
+        : overdue
+        ? theme.colorScheme.error
+        : soon
+        ? const Color(0xFFF59E0B)
+        : theme.colorScheme.primary.withValues(alpha: 0.25);
+
+    final urgencyTag = todo.completed
+        ? null
+        : overdue
+        ? '已逾期'
+        : soon
+        ? '临期'
+        : null;
+
     final dueLabel = DateFormat('M月d日 HH:mm').format(todo.dueAt);
     final subtitle = [
+      ?urgencyTag,
       if (todo.source.isNotEmpty) todo.source,
       '截止 $dueLabel',
     ].join(' · ');
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: barColor, width: 4)),
+        ),
+        child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
         leading: Checkbox(
           value: todo.completed,
@@ -176,7 +237,11 @@ class _TodoTile extends StatelessWidget {
           ],
         ),
         onTap: onEdit,
+        ),
       ),
     );
   }
 }
+
+
+

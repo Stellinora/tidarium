@@ -1,7 +1,7 @@
 name: tidarium
 description: "Tidarium (时匣) — a unified schedule assistant with a sandboxed plugin ecosystem."
 publish_to: 'none'
-version: 0.4.0+120
+version: 0.4.1+121
 
 environment:
   sdk: ^3.13.5
@@ -16,10 +16,13 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.4.3
   flutter_secure_storage: ^11.2.0
+  google_mlkit_text_recognition: ^1.0.3
   html: ^0.15.7
+  image: ^4.5.4
   image_picker: ^1.2.4
   intl: ^0.20.3
   path_provider: ^2.1.6
+  receive_sharing_intent: ^1.9.0
   share_plus: ^13.3.1
   sqlite3_flutter_libs: ^0.6.0+eol
   timezone: ^0.11.2
@@ -39,3 +42,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/wakeup_schools.json
+    - assets/diagnostics/
+
+
