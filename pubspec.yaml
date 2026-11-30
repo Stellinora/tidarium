@@ -43,5 +43,6 @@ flutter:
   assets:
     - assets/wakeup_schools.json
     - assets/diagnostics/
+    - assets/warehouse/
 
 

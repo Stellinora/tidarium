@@ -37,6 +37,8 @@ class _FakeAdapterRepository extends AdapterRepository {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('builds a WebImportPage target with the WakeUp school URL', () async {
     final target = await resolveWakeUpImportTarget(
       school: WakeUpSchool(
@@ -55,6 +57,9 @@ void main() {
     expect(target.adapter.adapterId, 'zhengfang_01');
     expect(target.adapter.importUrl, 'https://jw.test.edu.cn/login');
     expect(target.adapter.adapterName, contains('测试大学'));
+    // 脚本来自随包内置的拾光通用适配器，不再依赖导入时联网下载。
+    expect(target.localScript, isNotNull);
+    expect(target.localScript, contains('kbgrid_table_0'));
   });
 
   test('uses the local HDU parser and direct new academic entry', () async {

@@ -80,11 +80,13 @@ Dart 3.13 的 `dart format` 使用新的排版风格（tall style）。仓库尚
 - 改动某个文件后只对该文件执行 `dart format <path>`，不要整体格式化；
 - 若要整体对齐，单独提交一个只含格式变化的 PR，便于 review。
 
-## 教务适配器与规则缓存
+## 教务适配器与规则来源
 
-- 内置适配器：`lib/features/timetable/import/adapters/*.dart`，随包发布，不需要从远程仓库拉规则（仍要联网访问学校教务系统）。
-- 远程适配器：从 `ShiGuangSchedule/shiguang_warehouse` 的 `raw.githubusercontent.com` / `gitee.com` 两个镜像拉取，缓存在应用支持目录下的 `adapter_repo/`。
-- 缓存删除后可重新下载；目前没有哈希或签名校验，调试时请留意下载内容。
+- **内置（随包）**：
+  - `assets/warehouse/*.js` —— 正方、青果、URP、超星四个通用家族，**上游原样引入**，升级时整文件替换，不要就地改；
+  - `lib/features/timetable/import/adapters/*.dart` —— 强智、乘方、金智、树维 MTT / EAMS、杭电，上游已无通用脚本，需要自行维护。
+- **远程兜底**：资产缺失或加载失败时，从 `ShiGuangSchedule/shiguang_warehouse` 的 `raw.githubusercontent.com` / `gitee.com` 镜像拉取，缓存在应用支持目录下的 `adapter_repo/`。
+- 远程内容目前没有哈希或签名校验，调试时请留意下载内容。
 
 ## 模拟器
 
