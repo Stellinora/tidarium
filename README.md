@@ -103,6 +103,17 @@ flutter build apk --debug
 flutter run
 ```
 
+## 发布产物
+
+Release 按 ABI 拆分（`--split-per-abi`），只需下载对应机型的一个包：
+
+| 文件 | 适用 | 体积（实测） |
+| --- | --- | --- |
+| `Tidarium-vX.Y.Z-arm64-v8a.apk` | 绝大多数手机 | ~38 MB |
+| `Tidarium-vX.Y.Z-armeabi-v7a.apk` | 较早的 32 位设备 | ~33 MB |
+
+整包（不拆分）约 77 MB：ML Kit 的中文 OCR 引擎对每个 ABI 各带一份原生库，且其中 x86_64 那份只有模拟器用得上。
+
 ## 文档
 
 - [技术框架](docs/architecture.md)
