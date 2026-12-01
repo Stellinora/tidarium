@@ -114,7 +114,17 @@ lib/
     settings/                       [x] 设置、AI 服务、鸣谢
 tool/
   school_library.py                 [x] 学校库导出与批量检测
+  sync_warehouse.py                 [x] 同步上游适配仓并生成 pubspec 资产清单
   *_adapter_test.mjs                [x] 4 个教务适配器 JS 测试（node --test）
+assets/
+  wakeup_schools.json               [x] 1,941 所学校元数据
+  warehouse/                        [x] 拾光适配仓整包（591 文件 / 4.4 MB）
+  diagnostics/                      [x] OCR 与视觉能力检测样例图
+docs/
+  architecture.md                   技术框架（本文）
+  development.md                    开发环境
+  import.md                         教务导入与学校库
+  release.md                        发布流程与包体积
 ```
 
 ## 6. 领域模型
