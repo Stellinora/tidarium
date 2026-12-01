@@ -10,7 +10,7 @@ Tidarium 由日耳曼语 `*tīdiz`（时间）与拉丁语 `-ārium`（容器/�
 
 ## 状态
 
-当前版本 `0.4.1+121`，开发分支 `demo`。
+当前版本 `0.4.2+122`，开发分支 `demo`。
 
 - [x] Android 工程可构建、可安装运行
 - [x] 工程骨架：领域模型、存储接口、状态管理、基础 UI
@@ -103,6 +103,17 @@ flutter build apk --debug
 flutter run
 ```
 
+## 发布产物
+
+Release 按 ABI 拆分（`--split-per-abi`），只需下载对应机型的一个包：
+
+| 文件 | 适用 | 体积（实测） |
+| --- | --- | --- |
+| `Tidarium-vX.Y.Z-arm64-v8a.apk` | 绝大多数手机 | ~40 MB |
+| `Tidarium-vX.Y.Z-armeabi-v7a.apk` | 较早的 32 位设备 | ~34 MB |
+
+整包（不拆分）约 77 MB：ML Kit 的中文 OCR 引擎对每个 ABI 各带一份原生库，且其中 x86_64 那份只有模拟器用得上。
+
 ## 文档
 
 - [技术框架](docs/architecture.md)
@@ -113,8 +124,8 @@ flutter run
 
 - UI 只保留「搜索学校」和「通用教务系统」两个入口，不按数据来源划分。
 - 学校库共 1,941 所，其中 1,672 所（86.1%）可映射到通用教务家族。
-- 内置 JS 适配器覆盖约 600 所（强智、乘方、金智、树维 MTT / EAMS，以及杭电专用解析），规则随包内置，不依赖远程仓库。
-- 其余约 1,072 所（正方、青果、URP、超星）使用远程适配器仓库下发的规则，需要联网首次拉取。
+- 这 1,672 所所需规则**全部随包内置**：正方、青果、URP、超星直接内置上游通用脚本，强智、乘方、金智、树维 MTT / EAMS 与杭电为内置解析器。
+- 另有 286 所使用上游按校适配，同样内置在 `assets/warehouse/`；全部规则由 `tool/sync_warehouse.py` 从上游同步，**运行时不联网拉取**。
 - 剩余长尾（`shuwei_new`、`south_soft`、各校研究生系统等）提示暂不支持，可复制网址或走通用入口。
 - `tool/school_library.py` 可导出学校清单、批量检测 URL、生成分类统计。
 
@@ -125,7 +136,9 @@ flutter run
   OpenWakeUp 以 AGPL-3.0-only 发布；Tidarium 仅使用事实性学校元数据，
   不包含其解析器代码。
 - 通用教务适配脚本来自
-  [拾光课程表适配仓库](https://github.com/ShiGuangSchedule/shiguang_warehouse)（MIT）。
+  [拾光课程表适配仓库](https://github.com/ShiGuangSchedule/shiguang_warehouse)（MIT），
+  整仓（索引 + 286 所按校 + 4 个通用家族，共 591 个文件）**原样内置**在
+  `assets/warehouse/`，未做改写；升级时执行 `python tool/sync_warehouse.py` 重新同步。
 
 ## License
 

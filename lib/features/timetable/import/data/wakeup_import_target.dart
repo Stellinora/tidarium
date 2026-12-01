@@ -3,6 +3,7 @@ import '../adapters/eams_adapter.dart';
 import '../adapters/hdu_adapter.dart';
 import '../adapters/mtt_adapter.dart';
 import '../adapters/qiangzhi_adapter.dart';
+import '../adapters/warehouse_generic_adapters.dart';
 import '../models/school_models.dart';
 import '../models/wakeup_school.dart';
 import 'adapter_repository.dart';
@@ -56,6 +57,37 @@ Future<WakeUpImportTarget> resolveWakeUpImportTarget({
   final family = school.family;
   if (family == null) {
     throw const WakeUpImportException('该校暂时没有可用的通用教务适配器');
+  }
+
+  // 上游通用脚本随包内置，优先使用；资产缺失时再退回远程仓库。
+  final vendored = warehouseGenericAdapters[family];
+  if (vendored != null) {
+    String? script;
+    try {
+      script = await vendored.loadScript();
+    } catch (_) {
+      script = null;
+    }
+    if (script != null && script.trim().isNotEmpty) {
+      return WakeUpImportTarget(
+        school: SchoolEntry(
+          id: family.schoolId,
+          name: school.name,
+          initial: school.initial,
+          resourceFolder: family.schoolId,
+        ),
+        adapter: SchoolAdapter(
+          adapterId: vendored.adapterId,
+          adapterName: '${school.name} · ${vendored.adapterName}',
+          category: 'GENERAL_TOOL',
+          assetJsPath: '',
+          importUrl: school.url.toString(),
+          maintainer: vendored.maintainer,
+          description: vendored.description,
+        ),
+        localScript: script,
+      );
+    }
   }
 
   if (family == WakeUpFamily.qiangzhi) {

@@ -1,38 +1,24 @@
-import 'dart:io';
-
-import 'package:dio/dio.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/services.dart';
 import 'package:yaml/yaml.dart';
 
 import '../models/school_models.dart';
 
-const List<String> defaultAdapterRepoBaseUrls = [
-  'https://raw.githubusercontent.com/ShiGuangSchedule/shiguang_warehouse/main',
-  'https://gitee.com/XingHeYuZhuan-gh/shiguang_warehouse/raw/main',
-];
-
+/// 教务适配仓：**全部随包内置**在 `assets/warehouse/`，运行时不联网。
+///
+/// 数据来自 [拾光课程表适配仓库](https://github.com/ShiGuangSchedule/shiguang_warehouse)
+/// （MIT），由 `tool/sync_warehouse.py` 同步；升级时重跑脚本即可，不需要改代码。
+///
+/// [forceRefresh] 参数保留是为了兼容既有调用点——本地资产没有"强制刷新"语义，
+/// 重新读取也只会拿到同一份内容。
 class AdapterRepository {
-  AdapterRepository({Dio? dio, List<String>? baseUrls})
-    : _dio =
-          dio ??
-          Dio(
-            BaseOptions(
-              connectTimeout: const Duration(seconds: 15),
-              receiveTimeout: const Duration(seconds: 25),
-              headers: const {'User-Agent': 'Tidarium'},
-            ),
-          ),
-      baseUrls = baseUrls ?? defaultAdapterRepoBaseUrls;
+  AdapterRepository({AssetBundle? bundle}) : _bundle = bundle ?? rootBundle;
 
-  final Dio _dio;
-  final List<String> baseUrls;
+  final AssetBundle _bundle;
+
+  static const String assetRoot = 'assets/warehouse';
 
   Future<List<SchoolEntry>> loadSchools({bool forceRefresh = false}) async {
-    final content = await _fetchText(
-      'index/root_index.yaml',
-      'index/root_index.yaml',
-      forceRefresh: forceRefresh,
-    );
+    final content = await _read('index/root_index.yaml');
     final document = loadYaml(content);
     final schoolsNode = document is Map ? document['schools'] : null;
     if (schoolsNode is! YamlList) {
@@ -71,10 +57,8 @@ class AdapterRepository {
     SchoolEntry school, {
     bool forceRefresh = false,
   }) async {
-    final content = await _fetchText(
-      'resources/${_encodePath(school.resourceFolder)}/adapters.yaml',
+    final content = await _read(
       'resources/${school.resourceFolder}/adapters.yaml',
-      forceRefresh: forceRefresh,
     );
     final document = loadYaml(content);
     final adaptersNode = document is Map ? document['adapters'] : null;
@@ -113,69 +97,17 @@ class AdapterRepository {
         ? adapter.assetJsPath
         : '${adapter.adapterId}.js';
 
-    return _fetchText(
-      'resources/${_encodePath(school.resourceFolder)}/${_encodePath(assetPath)}',
-      'resources/${school.resourceFolder}/$assetPath',
-      forceRefresh: forceRefresh,
-    );
+    return _read('resources/${school.resourceFolder}/$assetPath');
   }
 
-  Future<String> _fetchText(
-    String relativeUrl,
-    String cacheRelativePath, {
-    required bool forceRefresh,
-  }) async {
-    final cacheFile = await _cacheFile(cacheRelativePath);
-    final hasCache = await cacheFile.exists();
-
-    if (!forceRefresh && hasCache) {
-      return cacheFile.readAsString();
+  Future<String> _read(String relativePath) async {
+    try {
+      return await _bundle.loadString('$assetRoot/$relativePath');
+    } catch (error) {
+      throw AdapterRepositoryException(
+        '内置适配器资源缺失：$relativePath（$error）',
+      );
     }
-
-    Object? lastError;
-    for (final baseUrl in baseUrls) {
-      try {
-        final response = await _dio.get<String>(
-          '$baseUrl/$relativeUrl',
-          options: Options(
-            responseType: ResponseType.plain,
-            headers: const {'Accept': 'text/plain'},
-          ),
-        );
-        final text = response.data;
-        if (text == null) {
-          throw const FormatException('服务器返回了空内容');
-        }
-        await cacheFile.parent.create(recursive: true);
-        await cacheFile.writeAsString(text, flush: true);
-        return text;
-      } catch (error) {
-        lastError = error;
-      }
-    }
-
-    if (hasCache) return cacheFile.readAsString();
-    throw AdapterRepositoryException('下载适配器数据失败: $lastError');
-  }
-
-  Future<File> _cacheFile(String relativePath) async {
-    final support = await getApplicationSupportDirectory();
-    final root = Directory(
-      '${support.path}${Platform.pathSeparator}adapter_repo',
-    );
-    if (!await root.exists()) {
-      await root.create(recursive: true);
-    }
-    final normalized = relativePath.replaceAll('/', Platform.pathSeparator);
-    return File('${root.path}${Platform.pathSeparator}$normalized');
-  }
-
-  String _encodePath(String value) {
-    return value
-        .split('/')
-        .where((segment) => segment.isNotEmpty)
-        .map(Uri.encodeComponent)
-        .join('/');
   }
 
   String _string(Object? value) => value?.toString().trim() ?? '';
