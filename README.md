@@ -109,8 +109,8 @@ Release 按 ABI 拆分（`--split-per-abi`），只需下载对应机型的一�
 
 | 文件 | 适用 | 体积（实测） |
 | --- | --- | --- |
-| `Tidarium-vX.Y.Z-arm64-v8a.apk` | 绝大多数手机 | ~38 MB |
-| `Tidarium-vX.Y.Z-armeabi-v7a.apk` | 较早的 32 位设备 | ~33 MB |
+| `Tidarium-vX.Y.Z-arm64-v8a.apk` | 绝大多数手机 | ~40 MB |
+| `Tidarium-vX.Y.Z-armeabi-v7a.apk` | 较早的 32 位设备 | ~34 MB |
 
 整包（不拆分）约 77 MB：ML Kit 的中文 OCR 引擎对每个 ABI 各带一份原生库，且其中 x86_64 那份只有模拟器用得上。
 
@@ -124,8 +124,8 @@ Release 按 ABI 拆分（`--split-per-abi`），只需下载对应机型的一�
 
 - UI 只保留「搜索学校」和「通用教务系统」两个入口，不按数据来源划分。
 - 学校库共 1,941 所，其中 1,672 所（86.1%）可映射到通用教务家族。
-- 这 1,672 所所需规则**全部随包内置**：正方、青果、URP、超星直接内置上游通用脚本（`assets/warehouse/`，原样引入），强智、乘方、金智、树维 MTT / EAMS 与杭电为内置解析器。
-- 远程适配器仓库只作为资产缺失时的兜底，以及「通用教务系统」入口的列表来源。
+- 这 1,672 所所需规则**全部随包内置**：正方、青果、URP、超星直接内置上游通用脚本，强智、乘方、金智、树维 MTT / EAMS 与杭电为内置解析器。
+- 另有 286 所使用上游按校适配，同样内置在 `assets/warehouse/`；全部规则由 `tool/sync_warehouse.py` 从上游同步，**运行时不联网拉取**。
 - 剩余长尾（`shuwei_new`、`south_soft`、各校研究生系统等）提示暂不支持，可复制网址或走通用入口。
 - `tool/school_library.py` 可导出学校清单、批量检测 URL、生成分类统计。
 
@@ -136,9 +136,9 @@ Release 按 ABI 拆分（`--split-per-abi`），只需下载对应机型的一�
   OpenWakeUp 以 AGPL-3.0-only 发布；Tidarium 仅使用事实性学校元数据，
   不包含其解析器代码。
 - 通用教务适配脚本来自
-  [拾光课程表适配仓库](https://github.com/ShiGuangSchedule/shiguang_warehouse)（MIT）。
-  其中正方、青果、URP、超星四个通用家族的脚本**原样内置**在
-  `assets/warehouse/`，未做改写；升级时替换文件即可。
+  [拾光课程表适配仓库](https://github.com/ShiGuangSchedule/shiguang_warehouse)（MIT），
+  整仓（索引 + 286 所按校 + 4 个通用家族，共 591 个文件）**原样内置**在
+  `assets/warehouse/`，未做改写；升级时执行 `python tool/sync_warehouse.py` 重新同步。
 
 ## License
 

@@ -229,7 +229,7 @@ class _UnifiedSchoolSelectionPageState
               Expanded(
                 child: Text(
                   _onlineFailed
-                      ? '在线学校数据加载失败，当前仅显示本地学校；点右上角刷新重试。'
+                      ? '内置学校数据读取失败，当前仅显示本地学校；点右上角刷新重试。'
                       : '共 ${_schools.length} 所学校，可直接搜索并导入。登录仍在学校网页完成。',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,

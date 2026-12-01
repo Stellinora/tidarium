@@ -82,11 +82,20 @@ Dart 3.13 的 `dart format` 使用新的排版风格（tall style）。仓库尚
 
 ## 教务适配器与规则来源
 
-- **内置（随包）**：
-  - `assets/warehouse/*.js` —— 正方、青果、URP、超星四个通用家族，**上游原样引入**，升级时整文件替换，不要就地改；
+- **全部随包内置**，运行时不联网拉规则：
+  - `assets/warehouse/` —— 拾光适配仓整包（索引 + 286 所按校 + 4 个通用家族，共 591 个文件、4.4 MB），**上游原样引入**；
   - `lib/features/timetable/import/adapters/*.dart` —— 强智、乘方、金智、树维 MTT / EAMS、杭电，上游已无通用脚本，需要自行维护。
-- **远程兜底**：资产缺失或加载失败时，从 `ShiGuangSchedule/shiguang_warehouse` 的 `raw.githubusercontent.com` / `gitee.com` 镜像拉取，缓存在应用支持目录下的 `adapter_repo/`。
-- 远程内容目前没有哈希或签名校验，调试时请留意下载内容。
+- **同步上游**：
+
+  ```bash
+  python tool/sync_warehouse.py            # 从 GitHub 拉 main 分支
+  python tool/sync_warehouse.py --src DIR  # 用已解压的仓库目录
+  ```
+
+  脚本会重写 `assets/warehouse/`，并重新生成 `pubspec.yaml` 里
+  `# >>> warehouse assets` 与 `# <<< warehouse assets` 之间的资产清单（286 行），
+  不要手工编辑那一段。
+- 新增学校目录后 Flutter 需要重新 `flutter pub get` 才会打包新资产。
 
 ## 模拟器
 

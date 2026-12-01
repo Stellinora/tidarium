@@ -88,8 +88,8 @@ class _SchoolSelectionPageState extends ConsumerState<SchoolSelectionPage> {
 
   String get _note {
     return switch (widget.mode) {
-      SchoolLibraryMode.all => '适配器来自拾光课程表仓库（MIT），首次加载需要联网。',
-      SchoolLibraryMode.shiguang => '从拾光适配器仓库选择学校，首次加载需要联网。',
+      SchoolLibraryMode.all => '适配器随包内置（来自拾光课程表仓库，MIT），无需联网加载。',
+      SchoolLibraryMode.shiguang => '适配器随包内置（来自拾光课程表仓库，MIT），无需联网加载。',
       SchoolLibraryMode.generic => '选择教务系统类型，登录学校网页后再执行导入。',
     };
   }

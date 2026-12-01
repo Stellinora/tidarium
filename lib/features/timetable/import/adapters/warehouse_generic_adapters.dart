@@ -29,28 +29,28 @@ class WarehouseGenericAdapter {
 /// 上游已不再提供通用脚本，继续使用 `adapters/*.dart` 里的实现。
 const Map<WakeUpFamily, WarehouseGenericAdapter> warehouseGenericAdapters = {
   WakeUpFamily.zhengfang: WarehouseGenericAdapter(
-    assetPath: 'assets/warehouse/zhengfang_01.js',
+    assetPath: 'assets/warehouse/resources/zhengfang_jiaowu/zhengfang_01.js',
     adapterId: 'zhengfang_01',
     adapterName: '正方教务html通用获取',
     maintainer: '星河欲转',
     description: '输入教务网址，登录，切换到个人课表页面点击执行导入',
   ),
   WakeUpFamily.qingguo: WarehouseGenericAdapter(
-    assetPath: 'assets/warehouse/qingguo_01.js',
+    assetPath: 'assets/warehouse/resources/qingguo_jiaowu/qingguo_01.js',
     adapterId: 'qingguo_01',
     adapterName: '青果教务html通用获取',
     maintainer: '星河欲转',
     description: '输入教务网址，登录，切换到个人课表页面点击执行导入',
   ),
   WakeUpFamily.urp: WarehouseGenericAdapter(
-    assetPath: 'assets/warehouse/urp_01.js',
+    assetPath: 'assets/warehouse/resources/urp_jiaowu/urp_01.js',
     adapterId: 'urp_01',
     adapterName: 'URP教务通用获取',
     maintainer: '星河欲转',
     description: '输入教务网址，登录，切换到个人课表页面点击执行导入',
   ),
   WakeUpFamily.chaoxing: WarehouseGenericAdapter(
-    assetPath: 'assets/warehouse/chaoxing.js',
+    assetPath: 'assets/warehouse/resources/chaoxing_jiaowu/chaoxing.js',
     adapterId: 'chaoxing',
     adapterName: '超星教务系统',
     maintainer: 'b1n23',
