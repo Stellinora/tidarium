@@ -1,7 +1,7 @@
 name: tidarium
 description: "Tidarium (时匣) — a unified schedule assistant with a sandboxed plugin ecosystem."
 publish_to: 'none'
-version: 0.4.2+122
+version: 0.4.3+123
 
 environment:
   sdk: ^3.13.5
@@ -24,7 +24,6 @@ dependencies:
   path_provider: ^2.1.6
   receive_sharing_intent: ^1.9.0
   share_plus: ^13.3.1
-  sqlite3_flutter_libs: ^0.6.0+eol
   timezone: ^0.11.2
   webview_flutter: ^4.14.1
   yaml: ^3.1.4
@@ -332,5 +331,17 @@ flutter:
     - assets/warehouse/resources/urp_jiaowu/
     - assets/warehouse/resources/zhengfang_jiaowu/
     # <<< warehouse assets
+
+# Android 使用随包带的 libsqlite3.so（android/app/src/main/jniLibs/<abi>/），
+# 避免 package:sqlite3 的构建钩子在打包时从 GitHub Releases 下载预编译库
+# （CI 上曾因 CDN 返回 618 jwt:expired 导致 Release 构建失败）。
+# 其他平台不加 default，保持默认行为（测试时会下载本机可用的库）。
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        android: system
+      name:
+        android: sqlite3
 
 
